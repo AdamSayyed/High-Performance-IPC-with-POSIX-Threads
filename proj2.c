@@ -147,7 +147,6 @@ int main(int argc, char** argv) {
 }
 
 
-mqd_t mq1;  // the first mailbox queue, opened in main
 
 // ----------------------------------------------------------------------------------
 // --- Thread 1: (Producer for Q1) 
@@ -183,6 +182,50 @@ void* stage1_producer(void* arg) {
 // --- Thread 2: (Consumer for Q1, Producer for Q2) 
 // ----------------------------------------------------------------------------------
 void* stage2_con_prod(void* arg) {
+
+
+    thread_args_t* args = (thread_args_t*)arg;
+    mqd_t mq_in  = args->mqd_mb1; 
+    mqd_t mq_out = args->mqd_mb2;  
+    FILE* log_fp = args->log_th2_fp;
+
+    msg_stage1_t raw_msg;
+    msg_stage2_t validated_msg;
+    ssize_t bytes_read;
+
+    msg_stage1_t *rawptr = &raw_msg;
+    char *rawpointer = (char *)rawptr;
+
+    for (int i = 0; i < NUM_REQUESTS; i++) {
+    mq_receive(args->mqd_mb1, rawpointer, sizeof(raw_msg), NULL);
+
+    
+    validated_msg.id = raw_msg.id;
+    validated_msg.type_code = (strcmp(raw_msg.type, "READ") == 0) ? 0 : 1;
+    validated_msg.physical_address = raw_msg.block_address - 500;
+    validated_msg.priority = raw_msg.priority;
+
+    // Log to stage2.log
+    time_t now = time(NULL);
+    fprintf(args->log_th2_fp, "%d\t%d\t%d\t%d\t%s",
+            validated_msg.id, validated_msg.type_code,
+            validated_msg.physical_address, validated_msg.priority,
+            ctime(&now));
+    fflush(args->log_th2_fp);
+
+    
+    usleep(100000);
+    bsort();
+}
+
+
+
+
+
+
+
+
+
     
 }
 
