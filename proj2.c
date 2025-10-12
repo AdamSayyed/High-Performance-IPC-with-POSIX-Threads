@@ -191,13 +191,15 @@ void* stage2_con_prod(void* arg) {
 
     msg_stage1_t raw_msg;
     msg_stage2_t validated_msg;
-    ssize_t bytes_read;
+    msg_stage2_t *valptr = &validated_msg;
+    char *valpointer = (char *)valptr;
+ 
 
     msg_stage1_t *rawptr = &raw_msg;
     char *rawpointer = (char *)rawptr;
 
     for (int i = 0; i < NUM_REQUESTS; i++) {
-    mq_receive(args->mqd_mb1, rawpointer, sizeof(raw_msg), NULL);
+    mq_receive(mq_in, rawpointer, sizeof(raw_msg), NULL);
 
     
     validated_msg.id = raw_msg.id;
@@ -212,6 +214,10 @@ void* stage2_con_prod(void* arg) {
             validated_msg.physical_address, validated_msg.priority,
             ctime(&now));
     fflush(args->log_th2_fp);
+
+
+    mq_send(mq_out, valpointer, sizeof(validated_msg), validated_msg.priority);
+
 
     
     usleep(100000);
@@ -233,7 +239,47 @@ void* stage2_con_prod(void* arg) {
 // --- Thread 3: (Final Consumer for Q2)
 // --------------------------------------------------------------------------------------
 void* stage3_consumer(void* arg) {
+
+
+
+
+    thread_args_t* args = (thread_args_t*)arg;
+    mqd_t mq_in  = args->mqd_mb2; 
+    FILE* log_fp = args->log_th3_fp;
+
+    msg_stage2_t raw_msg;
+ 
+
+    msg_stage2_t *rawptr = &raw_msg;
     
+    char *rawpointer = (char *)rawptr;
+
+    for (int i = 0; i < NUM_REQUESTS; i++) {
+
+            mq_receive(mq_in, rawpointer, sizeof(raw_msg), NULL);
+
+
+
+            // Convert type_code back to string
+            char type_str[6]; 
+            if (raw_msg.type_code == 0) {
+                strcpy(type_str, "READ");
+            } else {
+                strcpy(type_str, "WRITE");
+            }
+
+            // Log to stage3.log with timestamp
+            time_t now = time(NULL);
+            fprintf(log_fp, "%d\t%s\t%d\t%d\t%s",
+                    raw_msg.id, type_str, raw_msg.physical_address, raw_msg.priority,
+                    ctime(&now));
+            fflush(log_fp);
+            
+            usleep(300000);
+            bsort();
+
+
+    }   
 }
 
 // --------------------------------------------------------------------------------------
