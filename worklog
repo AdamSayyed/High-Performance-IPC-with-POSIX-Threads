@@ -15,3 +15,21 @@ Vague general entries will receive zero or low credit
 Oct 11, 2025 - stage1producer completed
 - I finished completing the stage 1 producer function, the errors I faced was casting certain variables in accordance with mq_send function arg's type
 - I realized that I couldn't pass in a pointer to the msg_stage1_t struct but has to cast it to a char pointer to pass it in.
+
+
+Oct 12, 2025 - stage2 stage2_con_prod completed
+
+In this session, I implemented the stage2_con_prod thread to handle messages from Stage 1. 
+I cast the arg being passed in to thread_args_t struct type to access mailboxes and log files. 
+I used mq_receive to get msg_stage1_t messages, validated each message by converting "READ"/"WRITE" to type codes, and mapped logical addresses to physical addresses by subtracting 500. 
+I transferred priority values, logged each request to stage2.log with timestamps.
+I then sent the validated messages to Stage 3 using mq_send.
+
+- Learned how to cast and use pointers when passing structs to threads.
+
+- Understood how message queues act and mailbox limits (MAX_MSGS).
+
+-logging messages with timestamps for multithreaded processes.
+
+
+
