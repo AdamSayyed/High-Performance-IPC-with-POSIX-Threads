@@ -11,3 +11,7 @@ For each working session, describe:
 For full credit, include unique details
 Vague general entries will receive zero or low credit
 -------------------------------------------------------
+
+Oct 11, 2025 - stage1producer completed
+- I finished completing the stage 1 producer function, the errors I faced was casting certain variables in accordance with mq_send function arg's type
+- I realized that I couldn't pass in a pointer to the msg_stage1_t struct but has to cast it to a char pointer to pass it in.
