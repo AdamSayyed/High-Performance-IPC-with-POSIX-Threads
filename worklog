@@ -29,7 +29,21 @@ I then sent the validated messages to Stage 3 using mq_send.
 
 - Understood how message queues act and mailbox limits (MAX_MSGS).
 
--logging messages with timestamps for multithreaded processes.
+- logging messages with timestamps for multithreaded processes.
+
+Oct 13, 2025, stage3_consumer completed
+
+During this work session, I implemented the stage3_consumer thread to receive validated messages from Stage 2 and write them to the final output file.
+I then once again casted the input argument to thread_args_t to access the mailbox and output file pointer. I looped through the inbox and processed each request by converting the string to
+READ or WRITE, depending on the type_code. Then, I formatted the data into readable output lines, and wrote them to stage3.log. One intresting thing I found was that I had to fully initialized the 
+structs before sending and receiving to prevent uninitialized memory warnings in Valgrind.
+
+
+
+
+
+
+
 
 
 
