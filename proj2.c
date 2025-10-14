@@ -157,7 +157,7 @@ void* stage1_producer(void* arg) {
 
     thread_args_t* args = (thread_args_t*)arg;  // cast to access all file descriptors and mailboxes
     FILE* file = args->input_fp;                // input file pointer
-    msg_stage1_t msg ={0};;
+    msg_stage1_t msg ={0};
     msg_stage1_t *ptr = &msg;
     char *pointer = (char *)ptr;
 
@@ -185,6 +185,9 @@ void* stage1_producer(void* arg) {
        usleep(100000);  //simulate random wait times
     }
 
+    msg.id = -1;          // a request to tell its the end of the queue
+    mq_send(args->mqd_mb1, pointer, sizeof(msg_stage1_t), 0);
+
     pthread_exit(NULL);
 }
 // ----------------------------------------------------------------------------------
@@ -211,58 +214,57 @@ void* stage2_con_prod(void* arg) {
 
     //loop through inbox 1
 
-    for (int i = 0; i < NUM_REQUESTS; i++) {
-
     mq_receive(mq_in, rawpointer, sizeof(raw_msg), NULL);
 
-    printf("T2 ID %d: receiving message from Q1 (%s %d)\n",
-               raw_msg.id, raw_msg.type, raw_msg.block_address);
+    // check if it has reached the end of the queue
+    while (raw_msg.id != -1) {
+        printf("T2 ID %d: receiving message from Q1 Validating/Translating...\n", raw_msg.id);
 
-    validated_msg.id = raw_msg.id;
-    // setting the valid request’s type_code to zero for read requests and 1 for write requests.
-    if (strcmp(raw_msg.type, "READ") == 0) {
+        validated_msg.id = raw_msg.id;
+        if (strcmp(raw_msg.type, "READ") == 0) {
 
-        validated_msg.type_code = 0;
+            validated_msg.type_code = 0;
 
-    } else {
-        validated_msg.type_code = 1;
+        } else {
+            validated_msg.type_code = 1;
+        }
+
+        validated_msg.physical_address = raw_msg.block_address - 500;
+        validated_msg.priority = raw_msg.priority;
+
+        // Log Stage 2
+        time_t now = time(NULL);
+        fprintf(args->log_th2_fp, "%d\t%d\t%d\t%d\t%s",
+                validated_msg.id, validated_msg.type_code,
+                validated_msg.physical_address, validated_msg.priority,
+                ctime(&now));
+        fflush(args->log_th2_fp);
+
+        mq_send(mq_out, valpointer, sizeof(validated_msg), validated_msg.priority);
+
+        printf("T2 ID %d: sending message to Q2 Validated Request Priority: %d\n",validated_msg.id, validated_msg.priority);
+
+        usleep(100000);
+        bsort();
+
+        // Receive next message
+        mq_receive(mq_in, rawpointer, sizeof(raw_msg), NULL);
     }
 
-    validated_msg.physical_address = raw_msg.block_address - 500;
-    validated_msg.priority = raw_msg.priority;
+    // Send sentinel to Stage 3
+    validated_msg.id = -1;
+    mq_send(mq_out, valpointer, sizeof(validated_msg), 0);
 
-    // Log to stage2.log
-    time_t now = time(NULL);
-    fprintf(args->log_th2_fp, "%d\t%d\t%d\t%d\t%s",
-            validated_msg.id, validated_msg.type_code,
-            validated_msg.physical_address, validated_msg.priority,
-            ctime(&now));
-    fflush(args->log_th2_fp);
-    
-
-    printf("T2 ID %d: sending message to Q2 (TypeCode=%d, PAddr=%d, Priority=%d)\n",
-               validated_msg.id, validated_msg.type_code,
-               validated_msg.physical_address, validated_msg.priority);
-    //send to inbox 2
-    mq_send(mq_out, valpointer, sizeof(validated_msg), validated_msg.priority);
-
-
-    
-    usleep(100000);
-    bsort();
-    
-}
-
-
-
-
-
-
-
-
+    pthread_exit(NULL);
 
     
 }
+
+
+
+
+
+
 
 // --------------------------------------------------------------------------------------
 // --- Thread 3: (Final Consumer for Q2)
@@ -285,37 +287,43 @@ void* stage3_consumer(void* arg) {
     
     char *rawpointer = (char *)rawptr;
     //loop through inbox 2
-    for (int i = 0; i < NUM_REQUESTS; i++) {
 
-            mq_receive(mq_in, rawpointer, sizeof(raw_msg), NULL);
-
-            printf("T3 ID %d: receiving message from Q2 (TypeCode=%d, PAddr=%d, Priority=%d)\n",
-               raw_msg.id, raw_msg.type_code, raw_msg.physical_address, raw_msg.priority);
+    mq_receive(mq_in, rawpointer, sizeof(raw_msg), NULL);
 
 
+     while (raw_msg.id != -1) {
 
-            // Convert type_code back to string
-            char type_str[6]; // place to store the strings READ or WRITE
-            if (raw_msg.type_code == 0) {
-                strcpy(type_str, "READ");
-            } else {
-                strcpy(type_str, "WRITE");
-            }
+        // Convert type_code back to string
+        char type_str[6]; // place to store the strings READ or WRITE
+        if (raw_msg.type_code == 0) {
+            strcpy(type_str, "READ");
+        } else {
+            strcpy(type_str, "WRITE");
+        }
 
-            // Log to stage3.log with timestamp
-            time_t now = time(NULL);
-            fprintf(log_fp, "%d\t%s\t%d\t%d\t%s",
-                    raw_msg.id, type_str, raw_msg.physical_address, raw_msg.priority,
-                    ctime(&now));
-            fflush(log_fp);
+        printf("T3 ID %d: receiving message from Q2 Type: %s, Physical Address: %d, Priority: %d\n",
+               raw_msg.id, type_str, raw_msg.physical_address, raw_msg.priority);
 
-            
-            usleep(300000);
-            bsort();
+        time_t now = time(NULL);
+        fprintf(args->log_th3_fp, "%d\t%s\t%d\t%d\t%s",
+                raw_msg.id, type_str, raw_msg.physical_address, raw_msg.priority,
+                ctime(&now));
+        fflush(args->log_th3_fp);
+
+        usleep(300000);
+        bsort();
+
+        // Receive next message
+        mq_receive(mq_in, rawpointer, sizeof(raw_msg), NULL);
+    }
 
 
-    }   
+
+    pthread_exit(NULL);
+   
 }
+
+
 
 // --------------------------------------------------------------------------------------
 // --- Bubble sort functions, do not change these
