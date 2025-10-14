@@ -185,8 +185,11 @@ void* stage1_producer(void* arg) {
        usleep(100000);  //simulate random wait times
     }
 
+
     msg.id = -1;          // a request to tell its the end of the queue
     mq_send(args->mqd_mb1, pointer, sizeof(msg_stage1_t), 0);
+
+    printf("T1: Stage1 thread finished\n");
 
     pthread_exit(NULL);
 }
@@ -255,6 +258,8 @@ void* stage2_con_prod(void* arg) {
     validated_msg.id = -1;
     mq_send(mq_out, valpointer, sizeof(validated_msg), 0);
 
+    printf("T2: Stage2 thread finished\n");
+
     pthread_exit(NULL);
 
     
@@ -318,7 +323,7 @@ void* stage3_consumer(void* arg) {
     }
 
 
-
+    printf("T3: Stage3 thread finished\n");
     pthread_exit(NULL);
    
 }
