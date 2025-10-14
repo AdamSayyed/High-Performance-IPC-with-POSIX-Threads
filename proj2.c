@@ -152,6 +152,9 @@ int main(int argc, char** argv) {
 // --- Thread 1: (Producer for Q1) 
 // ----------------------------------------------------------------------------------
 void* stage1_producer(void* arg) {
+    printf("T1: Stage1 thread starting\n");
+
+
     thread_args_t* args = (thread_args_t*)arg;  // cast to access all file descriptors and mailboxes
     FILE* file = args->input_fp;                // input file pointer
     msg_stage1_t msg ={0};;
@@ -174,7 +177,8 @@ void* stage1_producer(void* arg) {
 
 
             // Print for monitoring
-            printf("Thread 1: Sent request %d to mailbox\n", msg.id);
+            printf("T1 ID %d: sending message to Q1 (%s %d) for Q1\n",
+                   msg.id, msg.type, msg.block_address);
            
         }
 
@@ -187,6 +191,7 @@ void* stage1_producer(void* arg) {
 // --- Thread 2: (Consumer for Q1, Producer for Q2) 
 // ----------------------------------------------------------------------------------
 void* stage2_con_prod(void* arg) {
+    printf("T2: Stage2 thread starting\n");
 
 
     thread_args_t* args = (thread_args_t*)arg;
@@ -210,7 +215,9 @@ void* stage2_con_prod(void* arg) {
 
     mq_receive(mq_in, rawpointer, sizeof(raw_msg), NULL);
 
-    
+    printf("T2 ID %d: receiving message from Q1 (%s %d)\n",
+               raw_msg.id, raw_msg.type, raw_msg.block_address);
+
     validated_msg.id = raw_msg.id;
     // setting the valid request’s type_code to zero for read requests and 1 for write requests.
     if (strcmp(raw_msg.type, "READ") == 0) {
@@ -231,7 +238,11 @@ void* stage2_con_prod(void* arg) {
             validated_msg.physical_address, validated_msg.priority,
             ctime(&now));
     fflush(args->log_th2_fp);
+    
 
+    printf("T2 ID %d: sending message to Q2 (TypeCode=%d, PAddr=%d, Priority=%d)\n",
+               validated_msg.id, validated_msg.type_code,
+               validated_msg.physical_address, validated_msg.priority);
     //send to inbox 2
     mq_send(mq_out, valpointer, sizeof(validated_msg), validated_msg.priority);
 
@@ -239,6 +250,7 @@ void* stage2_con_prod(void* arg) {
     
     usleep(100000);
     bsort();
+    
 }
 
 
@@ -256,6 +268,8 @@ void* stage2_con_prod(void* arg) {
 // --- Thread 3: (Final Consumer for Q2)
 // --------------------------------------------------------------------------------------
 void* stage3_consumer(void* arg) {
+
+    printf("T3: Stage3 thread starting\n");
 
 
 
@@ -275,6 +289,9 @@ void* stage3_consumer(void* arg) {
 
             mq_receive(mq_in, rawpointer, sizeof(raw_msg), NULL);
 
+            printf("T3 ID %d: receiving message from Q2 (TypeCode=%d, PAddr=%d, Priority=%d)\n",
+               raw_msg.id, raw_msg.type_code, raw_msg.physical_address, raw_msg.priority);
+
 
 
             // Convert type_code back to string
@@ -291,6 +308,7 @@ void* stage3_consumer(void* arg) {
                     raw_msg.id, type_str, raw_msg.physical_address, raw_msg.priority,
                     ctime(&now));
             fflush(log_fp);
+
             
             usleep(300000);
             bsort();
