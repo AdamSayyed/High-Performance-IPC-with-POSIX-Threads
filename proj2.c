@@ -154,10 +154,11 @@ int main(int argc, char** argv) {
 void* stage1_producer(void* arg) {
     thread_args_t* args = (thread_args_t*)arg;  // cast to access all file descriptors and mailboxes
     FILE* file = args->input_fp;                // input file pointer
-    msg_stage1_t msg;
+    msg_stage1_t msg ={0};;
     msg_stage1_t *ptr = &msg;
     char *pointer = (char *)ptr;
 
+    //loop through messages.txt and pass each request into Mailbox 1
     while (fscanf(file, "%d %7s %d %d", 
                   &msg.id,
                   msg.type,
@@ -166,14 +167,18 @@ void* stage1_producer(void* arg) {
 
         // Send the message to Mailbox 1 (Stage 2 Queue)
         if (mq_send(args->mqd_mb1, pointer, sizeof(msg_stage1_t), 0) == -1) {
+
             perror("mq_send failed");
         } else {
+
+
+
             // Print for monitoring
             printf("Thread 1: Sent request %d to mailbox\n", msg.id);
            
         }
 
-       usleep(100000);  // 0.1 seconds
+       usleep(100000);  //simulate random wait times
     }
 
     pthread_exit(NULL);
@@ -185,12 +190,12 @@ void* stage2_con_prod(void* arg) {
 
 
     thread_args_t* args = (thread_args_t*)arg;
-    mqd_t mq_in  = args->mqd_mb1; 
-    mqd_t mq_out = args->mqd_mb2;  
-    FILE* log_fp = args->log_th2_fp;
+    mqd_t mq_in  = args->mqd_mb1; // inbox 1
+    mqd_t mq_out = args->mqd_mb2;  // inbox 2
+    FILE* log_fp = args->log_th2_fp; // pointer to stage2.log
 
-    msg_stage1_t raw_msg;
-    msg_stage2_t validated_msg;
+    msg_stage1_t raw_msg = {0};;
+    msg_stage2_t validated_msg = {0};;
     msg_stage2_t *valptr = &validated_msg;
     char *valpointer = (char *)valptr;
  
@@ -198,12 +203,24 @@ void* stage2_con_prod(void* arg) {
     msg_stage1_t *rawptr = &raw_msg;
     char *rawpointer = (char *)rawptr;
 
+
+    //loop through inbox 1
+
     for (int i = 0; i < NUM_REQUESTS; i++) {
+
     mq_receive(mq_in, rawpointer, sizeof(raw_msg), NULL);
 
     
     validated_msg.id = raw_msg.id;
-    validated_msg.type_code = (strcmp(raw_msg.type, "READ") == 0) ? 0 : 1;
+    // setting the valid request’s type_code to zero for read requests and 1 for write requests.
+    if (strcmp(raw_msg.type, "READ") == 0) {
+
+        validated_msg.type_code = 0;
+
+    } else {
+        validated_msg.type_code = 1;
+    }
+
     validated_msg.physical_address = raw_msg.block_address - 500;
     validated_msg.priority = raw_msg.priority;
 
@@ -215,7 +232,7 @@ void* stage2_con_prod(void* arg) {
             ctime(&now));
     fflush(args->log_th2_fp);
 
-
+    //send to inbox 2
     mq_send(mq_out, valpointer, sizeof(validated_msg), validated_msg.priority);
 
 
@@ -244,16 +261,16 @@ void* stage3_consumer(void* arg) {
 
 
     thread_args_t* args = (thread_args_t*)arg;
-    mqd_t mq_in  = args->mqd_mb2; 
+    mqd_t mq_in  = args->mqd_mb2; //inbox 2
     FILE* log_fp = args->log_th3_fp;
 
-    msg_stage2_t raw_msg;
+    msg_stage2_t raw_msg = {0};
  
 
     msg_stage2_t *rawptr = &raw_msg;
     
     char *rawpointer = (char *)rawptr;
-
+    //loop through inbox 2
     for (int i = 0; i < NUM_REQUESTS; i++) {
 
             mq_receive(mq_in, rawpointer, sizeof(raw_msg), NULL);
@@ -261,7 +278,7 @@ void* stage3_consumer(void* arg) {
 
 
             // Convert type_code back to string
-            char type_str[6]; 
+            char type_str[6]; // place to store the strings READ or WRITE
             if (raw_msg.type_code == 0) {
                 strcpy(type_str, "READ");
             } else {
