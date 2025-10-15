@@ -14,7 +14,7 @@ Vague general entries will receive zero or low credit
 
 Oct 11, 2025 - stage1producer completed
 - I finished completing the stage 1 producer function, the errors I faced was casting certain variables in accordance with mq_send function arg's type
-- I realized that I couldn't pass in a pointer to the msg_stage1_t struct but has to cast it to a char pointer to pass it in.
+- I realized that I couldn't pass in a pointer to the msg_stage1_t struct but had to cast it to a char pointer to pass it in.
 
 
 Oct 12, 2025 - stage2 stage2_con_prod completed
@@ -35,8 +35,38 @@ Oct 13, 2025, stage3_consumer completed
 
 During this work session, I implemented the stage3_consumer thread to receive validated messages from Stage 2 and write them to the final output file.
 I then once again casted the input argument to thread_args_t to access the mailbox and output file pointer. I looped through the inbox and processed each request by converting the string to
-READ or WRITE, depending on the type_code. Then, I formatted the data into readable output lines, and wrote them to stage3.log. One intresting thing I found was that I had to fully initialized the 
+READ or WRITE, depending on the type_code. Then, I formatted the data into readable output lines, and wrote them to stage3.log. One interesting thing I found was that I had to fully initialized the 
 structs before sending and receiving to prevent uninitialized memory warnings in Valgrind.
+
+Learnt:
+I learned the importance of memory initialization before message handling to avoid undefined behavior.
+
+
+Oct 14, 2025, Change for loops into while loops
+
+I realized that my current implementation of processing the inboxes were not scalable in terms of handling larger queues and requests due to the for loop approach I used, 
+instead I had to pivot to using while loops to ensure the entire inbox was being processed.Initially, my Stage 1–3 implementations relied on for-loops to process a fixed number of messages, 
+which caused incomplete processing when queues contained variable or larger workloads. I refactored the code to use while loops that continue until a termination condition (msg.id == -1) is received, 
+ensuring that each thread fully processes all incoming messages regardless of queue size.
+
+Learnt:
+
+- I learned why fixed-iteration loops can limit scalability in large producer-consumer systems. 
+- The switch to while loops taught me how to handle large queue consumption more effectively and ensure thread termination.
+
+Oct 14, 2025, Output.txt Structure change
+
+In this session, I focused on the debug and status output for all the pipeline stages. 
+I updated the print statements to show stage-specific information. 
+For instance, Stage 2 now outputs messages like T2 ID 101: sending message to Q2 Validated Request Priority: 2, 
+and Stage 3 displays T3 ID 111: receiving message from Q2 Type: READ, Physical Address: 791, Priority: 4. 
+I also introduced clear termination messages (e.g., “T1: Stage1 thread finished”) to check when each stage completes processing.
+
+Learnt:
+
+- I learned that structured logging is essential and detailed runtime messages made it easier to confirm synchronization and message order across stages. 
+
+
 
 
 
